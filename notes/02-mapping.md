@@ -10,9 +10,9 @@
 
 | Java 映射 | 订单表中的结果 | 设计时要决定什么 |
 | --- | --- | --- |
-| `@Id`、`@GeneratedValue(SEQUENCE)` | `id` 由 `purchase_order_seq` 分配 | 本例让 H2 提供序列。业务代码在创建订单时可把 ID 留空 |
+| `@Id`、`@GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "orderSeq")` | `id` 由 `purchase_order_seq` 分配 | 本例让 H2 提供序列。业务代码在创建订单时可把 ID 留空 |
 | `@Embedded Address deliveryAddress` | `ship_city`、`ship_street` | `@Embeddable` 让两个字段组成一个值，地址随所属订单读写 |
-| `@Enumerated(STRING) OrderState state` | 已支付时列值为 `PAID` | 调整枚举顺序保留原有名字。改名时要处理历史行 |
+| `@Enumerated(EnumType.STRING) OrderState state` | 已支付时列值为 `PAID` | 调整枚举顺序保留原有名字。改名时要处理历史行 |
 
 构造寄到「杭州／文一路」的订单，设置为 `PAID`，保存，然后分别通过对象和原生 SQL 读取。保存前 `id == null`，保存后有主键。SQL 查到的三个值依次为 `杭州`、`文一路`、`PAID`。主键的具体数值无需猜测。[Hibernate 序列主键](https://docs.hibernate.org/orm/7.4/userguide/html_single/#identifiers-generators-sequence) · [嵌入值](https://docs.hibernate.org/orm/7.4/userguide/html_single/#_component_embedded) · [枚举映射](https://docs.hibernate.org/orm/7.4/userguide/html_single/#basic-enums)
 
@@ -89,7 +89,7 @@ mvn "-Dtest=MappingTest#linkEntityUsesCompositeKey" test
 
 ## 7. 一张支付表，如何还原具体子类？
 
-抽象实体 `Payment` 使用 `@Inheritance(SINGLE_TABLE)`。刷卡支付和银行转账共用 `order_payment`，公共部分是支付流水号。子类字段分别为卡号末四位和银行流水号。鉴别列 `payment_kind` 保存显式配置的 `CARD` 或 `TRANSFER`。单表支持一次读取多种支付方式，代价是每一行都要容纳其他子类用不到的列，设计非空约束时要考虑这一点。[Hibernate 单表继承](https://docs.hibernate.org/orm/7.4/userguide/html_single/#entity-inheritance-single-table) · [Jakarta Persistence 单表策略](https://jakarta.ee/specifications/persistence/3.2/jakarta-persistence-spec-3.2#single-table-per-class-hierarchy-strategy)
+抽象实体 `Payment` 使用 `@Inheritance(strategy = InheritanceType.SINGLE_TABLE)`。刷卡支付和银行转账共用 `order_payment`，公共部分是支付流水号。子类字段分别为卡号末四位和银行流水号。鉴别列 `payment_kind` 保存显式配置的 `CARD` 或 `TRANSFER`。单表支持一次读取多种支付方式，代价是每一行都要容纳其他子类用不到的列，设计非空约束时要考虑这一点。[Hibernate 单表继承](https://docs.hibernate.org/orm/7.4/userguide/html_single/#entity-inheritance-single-table) · [Jakarta Persistence 单表策略](https://jakarta.ee/specifications/persistence/3.2/jakarta-persistence-spec-3.2#single-table-per-class-hierarchy-strategy)
 
 写入流水号 `P1`、`P2` 对应的刷卡、转账记录，用父实体名查询并按流水号排序。结果依次为 `CardPayment` 与 `TransferPayment`，可读到 `1234` 和 `BANK-7`。SQL 在同一张表查到鉴别值 `CARD` 和 `TRANSFER`。
 
